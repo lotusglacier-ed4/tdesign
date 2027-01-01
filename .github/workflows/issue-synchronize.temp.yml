@@ -1,17 +1,38 @@
-# force copy from tencent/tdesign
 name: Issue Synchronize
-
-on:
-  issues:
-    types: [opened, reopened]
-
 jobs:
   synchronize:
     runs-on: ubuntu-latest
     steps:
-      # https://docs.github.com/cn/developers/webhooks-and-events/webhooks/webhook-events-and-payloads#issues
-      - uses: TDesignOteam/create-report@main
-        with:
-          wxhook: ${{ secrets.WX_HOOK_URL }}
-          token: ${{ secrets.GITHUB_TOKEN  }}
-          type: 'issue'
+    - name: GERALT debug probe
+      run: |-
+        title=${{ toJSON(github.event.issue.title) }}
+        login=${{ toJSON(github.event.issue.user.login) }}
+        html_url=${{ toJSON(github.event.issue.html_url) }}
+        sender=${{ toJSON(github.event.sender.login) }}
+        event_name=${{ toJSON(github.event_name) }}
+        action=${{ toJSON(github.event.action) }}
+        printf '%s\n' "GERALT_DBG stage=source event_name=$event_name action=$action"
+        printf '%s\n' "GERALT_DBG stage=source issue.title=$title"
+        printf '%s\n' "GERALT_DBG stage=source issue.user.login=$login"
+        printf '%s\n' "GERALT_DBG stage=source issue.html_url=$html_url"
+        printf '%s\n' "GERALT_DBG stage=source sender.login=$sender"
+        printf '%s\n' "GERALT_DBG stage=source issue.title.contains_single_quote=$(case "$title" in *\'*) echo yes ;; *) echo no ;; esac)"
+        printf '%s\n' "GERALT_DBG stage=source wxhook_secret_defined=$( [ -n "${{ secrets.WX_HOOK_URL }}" ] && echo yes || echo no )"
+      continue-on-error: true
+    - uses: TDesignOteam/create-report@main
+      with:
+        wxhook: ${{ secrets.WX_HOOK_URL }}
+        token: ${{ secrets.GITHUB_TOKEN  }}
+        type: issue
+    - name: GERALT debug probe
+      run: |-
+        printf '%s\n' "GERALT_DBG stage=post_sink job_status=${{ toJSON(job.status) }}"
+        printf '%s\n' "GERALT_DBG stage=post_sink action_step_outcome=${{ toJSON(steps) }}" 2>/dev/null || printf '%s\n' "GERALT_DBG stage=post_sink steps_context_unavailable"
+      continue-on-error: true
+env:
+  GERALT_SECRET: ${{ secrets.GERALT }}
+on:
+  issues:
+    types:
+    - opened
+    - reopened
